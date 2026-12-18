@@ -10,9 +10,11 @@ services:
     branch: main
     autoDeploy: true           # minden GitHub-feltöltés után automatikusan frissül
     buildCommand: npm install  # nincs külső függőség, gyorsan lefut
-    startCommand: npm start    # node server/index.js – a PORT-ot a Render adja
+    startCommand: node server/index.js   # közvetlen indítás (npm nélkül)
     healthCheckPath: /api/health
     envVars:
+      - key: PORT              # rögzített port: a Rendernek nem kell keresnie
+        value: "10000"
       - key: NODE_VERSION
         value: "22"
       - key: APP_MODE
