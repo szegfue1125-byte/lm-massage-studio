@@ -1,15 +1,16 @@
 {
   "name": "lm-massage-studio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "LM Massage Studio – weboldal és foglalási rendszer (frontend + Node.js szerver)",
+  "description": "LM Massage Studio – weboldal, foglalási rendszer és adminisztrációs alkalmazás (Node.js, külső függőség nélkül)",
   "type": "module",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node --watch server/index.js"
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 tests/*.test.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   }
 }
