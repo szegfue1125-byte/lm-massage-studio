@@ -1,0 +1,14 @@
+Ide kerülnek a weboldal fotói. Használd pontosan ezeket a fájlneveket (JPG, kb. 1600 px széles):
+
+  sved-wellnessmasszazs.jpg   – Szolgáltatások: Svéd wellnessmasszázs (fekvő, 16:9)
+  cellulitmasszazs.jpg        – Szolgáltatások: Cellulitmasszázs (fekvő, 16:9)
+  kopolyozes.jpg              – Szolgáltatások: Köpölyözés (fekvő, 16:9)
+  kineziologiai-tapasz.jpg    – Szolgáltatások: Kineziológiai tapasz (fekvő, 16:9)
+  galeria-1.jpg               – Galéria: A stúdió (álló)
+  galeria-2.jpg               – Galéria: Kezelés közben (fekvő)
+  galeria-3.jpg               – Galéria: Köpölyözés (álló)
+  galeria-4.jpg               – Galéria: Masszázskövek, olajok (fekvő)
+  studio-bejarat.jpg          – Kapcsolat: A stúdió bejárata (négyzet)
+
+Feltöltés után írd be a fájl nevét a fotok.json listába, pl.:
+  ["kopolyozes.jpg", "galeria-1.jpg"]

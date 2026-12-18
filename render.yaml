@@ -1,0 +1,19 @@
+# Render Blueprint – LM Massage Studio
+# Egyetlen ingyenes (free) Node.js webszolgáltatás; nincs adatbázis, nincs fizetős erőforrás.
+# Telepítés: Render → New → Blueprint → ez a GitHub-tároló.
+services:
+  - type: web
+    name: lm-massage-studio
+    runtime: node
+    plan: free                 # ingyenes csomag – bankkártya nem szükséges
+    region: frankfurt          # Magyarországhoz legközelebbi régió
+    branch: main
+    autoDeploy: true           # minden GitHub-feltöltés után automatikusan frissül
+    buildCommand: npm install  # nincs külső függőség, gyorsan lefut
+    startCommand: npm start    # node server/index.js – a PORT-ot a Render adja
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: APP_MODE
+        value: demo
