@@ -85,6 +85,13 @@ const server = createServer(async (req, res) => {
   }
 });
 
+console.log(`LM Massage Studio indul… (port: ${config.port}, cím: ${config.host}, Node ${process.version})`);
+server.on('error', (err) => {
+  console.error('A szerver nem tudott elindulni:', err);
+  process.exit(1);
+});
+process.on('unhandledRejection', (err) => console.error('Kezeletlen hiba:', err));
+
 server.listen(config.port, config.host, () => {
   console.log(`LM Massage Studio fut: http://localhost:${config.port}  (mód: ${config.mode})`);
 });
