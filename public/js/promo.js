@@ -1,25 +1,25 @@
-// Első látogatásos kedvezményes popup + regisztráció + kódkártya
+// Első látogatásos kedvezményes popup + regisztráció + belépés + kódkártya (valódi fiókokkal).
 import { store } from './store.js';
-import { register, getAccount } from './api.js';
+import { register, login, logout, getAccount, cachedAccount } from './api.js';
 import { toast } from './ui.js';
 
 const SEEN_KEY = 'promoSeen';
 const DELAY_MS = 1500;
-
 let backdrop, modal, lastFocus;
 
 function showView(name) {
   modal.querySelectorAll('.view').forEach((v) => { v.hidden = v.dataset.view !== name; });
   if (name === 'success') fillCode();
-  const first = modal.querySelector(`.view[data-view="${name}"] input, .view[data-view="${name}"] button`);
-  (name === 'register' && first ? first : modal).focus({ preventScroll: true });
-  modal.scrollIntoView?.({ block: 'start' });
+  const first = modal.querySelector(`.view[data-view="${name}"] input`);
+  (['register', 'login'].includes(name) && first ? first : modal).focus({ preventScroll: true });
   backdrop.scrollTop = 0;
 }
 
 function fillCode() {
-  const acc = getAccount();
-  modal.querySelector('#my-code').textContent = acc?.code || '';
+  const acc = cachedAccount();
+  modal.querySelector('#my-code').textContent = acc?.code || '—';
+  const st = modal.querySelector('#code-state');
+  st.textContent = !acc ? '' : acc.codeUsed ? 'Ezt a kódot már beváltottad.' : acc.hasBookings ? 'Megjegyzés: a kód csak az első foglalásnál váltható be.' : `Belépve: ${acc.email}`;
 }
 
 export function openModal(view = 'promo') {
@@ -63,7 +63,7 @@ function validateReg(form) {
 }
 
 async function copyCode() {
-  const code = getAccount()?.code;
+  const code = cachedAccount()?.code;
   if (!code) return;
   const btn = modal.querySelector('#copy-code');
   try {
@@ -79,41 +79,67 @@ async function copyCode() {
   setTimeout(() => { btn.textContent = 'Kód másolása'; }, 2200);
 }
 
-export function initPromo() {
+function bindForm(form, errEl, action) {
+  form.addEventListener('input', (e) => { e.target.removeAttribute?.('aria-invalid'); errEl.hidden = true; });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      await action();
+      form.reset();
+      showView('success');
+      document.dispatchEvent(new CustomEvent('lm:account'));
+    } catch (ex) {
+      errEl.textContent = ex.message;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+export async function initPromo() {
   backdrop = document.getElementById('promo');
   modal = backdrop.querySelector('.modal');
 
-  backdrop.addEventListener('click', (e) => {
+  backdrop.addEventListener('click', async (e) => {
     if (e.target === backdrop) closeModal();
     const go = e.target.closest('[data-goto]');
     if (go) showView(go.dataset.goto);
     if (e.target.closest('[data-close]')) closeModal();
+    if (e.target.closest('[data-logout]')) {
+      await logout().catch(() => {});
+      closeModal();
+      toast('Kijelentkeztél.');
+      document.dispatchEvent(new CustomEvent('lm:account'));
+    }
   });
   backdrop.addEventListener('keydown', trapFocus);
   modal.querySelector('#copy-code').addEventListener('click', copyCode);
 
-  const form = document.getElementById('reg-form');
-  const err = document.getElementById('reg-error');
-  form.addEventListener('input', (e) => { e.target.removeAttribute?.('aria-invalid'); err.hidden = true; });
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const msg = validateReg(form);
-    err.hidden = !msg; err.textContent = msg || '';
-    if (msg) return;
-    const data = Object.fromEntries(new FormData(form));
-    const { existed } = await register(data);
-    form.reset();
-    showView('success');
-    document.dispatchEvent(new CustomEvent('lm:account'));
-    if (existed) toast('Ezzel az e-mail-címmel már regisztráltál – itt a korábbi kódod.');
+  const reg = document.getElementById('reg-form');
+  const regErr = document.getElementById('reg-error');
+  bindForm(reg, regErr, async () => {
+    const msg = validateReg(reg);
+    if (msg) throw new Error(msg);
+    const data = Object.fromEntries(new FormData(reg));
+    await register({ ...data, consent: Boolean(data.consent) });
+  });
+  const lf = document.getElementById('login-form');
+  bindForm(lf, document.getElementById('login-error'), async () => {
+    const data = Object.fromEntries(new FormData(lf));
+    await login(data.email, data.password);
   });
 
-  // Megnyitók: felső sáv, menü
   document.querySelectorAll('[data-open-promo], [data-open-account]').forEach((b) =>
-    b.addEventListener('click', () => openModal(getAccount() ? 'success' : 'promo')));
+    b.addEventListener('click', () => openModal(cachedAccount() ? 'success' : 'promo')));
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-open-login]')) openModal(cachedAccount() ? 'success' : 'login'); });
 
-  // Első látogatás: automatikus megjelenés, csak egyszer
-  if (!store.get(SEEN_KEY, false) && !getAccount()) {
-    setTimeout(() => { if (!store.get(SEEN_KEY, false)) openModal('promo'); }, DELAY_MS);
+  const acc = await getAccount();
+  if (acc) document.dispatchEvent(new CustomEvent('lm:account'));
+  // Első látogatás: automatikus megjelenés, csak egyszer, és csak ha nincs belépve
+  if (!store.get(SEEN_KEY, false) && !acc) {
+    setTimeout(() => { if (!store.get(SEEN_KEY, false) && !cachedAccount()) openModal('promo'); }, DELAY_MS);
   }
 }

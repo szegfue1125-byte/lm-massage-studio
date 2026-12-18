@@ -358,3 +358,9 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.link-inline { background: none; border: 0; padding: 0; color: var(--bronze); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: inherit; }
+.consent { display: flex; gap: 12px; align-items: flex-start; margin-top: 22px; font-size: 14px; line-height: 1.55; color: var(--ink-2); cursor: pointer; }
+.consent input { width: 20px; height: 20px; margin: 2px 0 0; padding: 0; accent-color: var(--gold-deep); flex: none; }
+.consent a { color: var(--bronze); }
+#result-note a { color: var(--bronze); font-weight: 600; }

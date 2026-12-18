@@ -1,76 +1,82 @@
-# LM Massage Studio – weboldal
+# LM Massage Studio – weboldal, foglalási rendszer és adminalkalmazás
 
 *Relaxálj. Töltődj fel.*
 
-Makai Levente masszázsstúdiójának weboldala (Nyíregyháza): bemutatkozás, szolgáltatások, galéria, kapcsolat, időpontfoglaló felület, valamint első látogatásos 1000 Ft-os kedvezményes popup regisztrációval és kedvezménykóddal.
+Egyetlen Node.js alkalmazás (külső függőség nélkül), amely kiszolgálja:
 
-> **Jelenlegi állapot: frontend + bemutató (demó) mód.**
-> A regisztráció, a kedvezménykód és a foglalás **csak a böngészőben szimulált**: nem kerül szerverre, nincs valódi felhasználói fiók, és a Google Naptár-integráció még nem működik. Ezt az oldal minden érintett ponton jelzi.
+| Felület | Cím | Leírás |
+|---|---|---|
+| Weboldal | `/` | bemutatkozás, szolgáltatások, online időpontfoglalás, regisztráció + 1000 Ft-os első foglalási kód |
+| Foglalásom | `/foglalasom.html#…` | a vendég a foglaláskor kapott titkos hivatkozással megnézheti és lemondhatja az időpontját |
+| Adminalkalmazás (PWA) | `/admin/` | Levente telefonra telepíthető kezelőfelülete |
+| API | `/api/…`, `/api/admin/…` | publikus és védett (admin) végpontok |
 
-## Indítás a saját gépen
+A weboldal és az adminalkalmazás **ugyanazt az adatbázist és ugyanazt a szervert** használja: egy webes foglalás azonnal megjelenik az adminban, az adminban rögzített foglalás pedig azonnal foglalttá teszi az időpontot a weboldalon.
 
-Szükséges: [Node.js](https://nodejs.org) 20 vagy újabb (külső csomag nem kell).
+## Adatbázis
+
+| Környezet | Adatbázis | Tartós? |
+|---|---|---|
+| Éles (Render) | **Turso** (felhőbeli SQLite, HTTP-protokoll) – `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | igen |
+| Helyi fejlesztés / teszt | SQLite fájl (`data/lm.db`, Node beépített `node:sqlite`) | csak helyben |
+
+Az ingyenes Render-szolgáltatás lemeze **nem tartós** (újraindításkor törlődik), ezért élesben Turso kell. Amíg nincs bekötve, a szerver ezt jelzi: a weboldalon az online foglalás ki van kapcsolva, és admin-fiók sem hozható létre.
+
+A migrációk indításkor automatikusan lefutnak (`server/db/migrations.js`, verziókövetve a `schema_migrations` táblában).
+
+## Indítás helyben
 
 ```bash
-npm start
+npm start            # http://localhost:3000  (helyi SQLite: data/lm.db)
+npm test             # 22 automatizált teszt
 ```
 
-Majd nyisd meg: <http://localhost:3000>
+Helyi próbához, hogy a foglalás is működjön: `DATABASE_DURABLE=1 ADMIN_SETUP_CODE=valami npm start`, majd `/admin/`.
 
-Ugyanazon a Wi-Fi-hálózaton telefonról is elérhető a gép helyi IP-címén (pl. `http://192.168.1.23:3000`).
+## Környezeti változók
 
-## Élesítés (tárhelyre telepítés)
+| Változó | Kötelező | Leírás |
+|---|---|---|
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | élesben igen | tartós adatbázis |
+| `ADMIN_SETUP_CODE` | első indításkor | egyszer használható kód az admin-fiók létrehozásához (Render generálja) |
+| `PUBLIC_BASE_URL` | Google-hoz | pl. `https://lm-massage-studio.onrender.com` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | nem | Google Naptár-integráció bekapcsolása |
+| `PUSH_CONTACT` | nem | `mailto:` cím a push-szolgáltatók felé |
+| `BOOKING_RATE_LIMIT` | nem | webes foglalás / IP / óra (alap: 10) |
 
-### A) Render.com (ajánlott, a későbbi backendhez is jó)
-1. Töltsd fel a projektet egy GitHub-tárolóba.
-2. A Render felületén: **New → Blueprint**, és válaszd ki a tárolót. A `render.yaml` mindent beállít (Node szerver, `npm start`, állapotellenőrzés: `/api/health`).
-3. A Render ad egy `https://lm-massage-studio.onrender.com` jellegű címet; saját domain (pl. `lmmassagestudio.hu`) a Settings → Custom Domains menüben köthető be.
+## Biztonság
 
-### B) Bármilyen statikus tárhely (Netlify, GitHub Pages, cPanel stb.)
-A `public/` mappa tartalma önmagában is működő weboldal – feltölthető bármely tárhely gyökerébe. (Az `/api` végpontok ilyenkor nem élnek, de demó módban nincs is rájuk szükség.)
+- Admin: külön fiók, **scrypt** jelszó-hash, munkamenet-süti (`HttpOnly`, `Secure`, `SameSite=Strict`), a munkamenet-azonosító csak hash-elve tárolva.
+- Minden módosító kérés CSRF-fejlécet (`X-LM-Request`) és azonos eredetet követel; szigorú Content-Security-Policy.
+- Belépés / regisztráció / foglalás sebességkorlátozva; sikertelen belépések naplózva.
+- Minden admin-művelet naplózva (`audit_log`), a vendégadatok csak bejelentkezett adminnak érhetők el.
+- Dupla foglalás ellen: szerveroldali ütközésvizsgálat + atomikus, feltételes beszúrás tranzakcióban (`BEGIN IMMEDIATE`), párhuzamos kérésekkel tesztelve.
+- Kedvezménykód: szerveren generált, vendéghez kötött, egyszer beváltható, csak az első foglaláshoz; a beváltás a foglalással egy tranzakcióban történik, lemondáskor visszaáll.
+- Biztonsági mentés: az adminban letölthető teljes JSON-mentés; a Turso ingyenes csomagja időpontra visszaállítást is ad.
+
+## Google Naptár (előkészítve)
+
+1. Google Cloud Console → új projekt → *Google Calendar API* engedélyezése.
+2. *OAuth consent screen* (External, tesztfelhasználó: Levente Google-fiókja), majd *Credentials → OAuth client ID → Web application*.
+3. Engedélyezett átirányítási cím: `https://lm-massage-studio.onrender.com/api/admin/google/callback`.
+4. A Renderen add meg: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+5. Adminalkalmazás → Beállítások → *Összekapcsolás a Google Naptárral*.
+
+Ezután a foglalások bekerülnek Levente naptárába (módosítás, lemondás is), a naptár saját elfoglaltságai pedig nem foglalhatók a weboldalon.
 
 ## Projektstruktúra
 
 ```
-lm-massage-studio/
-├─ public/                  ← a weboldal (ezt látják a vendégek)
-│  ├─ index.html            ← kezdőoldal
-│  ├─ adatkezeles.html      ← adatkezelési tájékoztató (tervezet, véglegesítendő!)
-│  ├─ 404.html
-│  ├─ manifest.webmanifest  ← telepíthető ikon, színek
-│  ├─ css/styles.css        ← arculat: színek, betűk, elrendezés
-│  ├─ js/
-│  │  ├─ data.js            ← szolgáltatások, árak, időtartamok, elérhetőségek (ITT SZERKESZD)
-│  │  ├─ api.js             ← adatréteg: most demó, később a szerver API-ját hívja
-│  │  ├─ booking.js         ← foglalási varázsló
-│  │  ├─ promo.js           ← kedvezményes popup + regisztráció + kódkártya
-│  │  ├─ services.js, photos.js, store.js, ui.js, main.js
-│  └─ assets/
-│     ├─ img/               ← logó, lótusz, portré
-│     │  └─ fotok/          ← IDE KERÜLNEK A SAJÁT FOTÓK (lásd FOTOK-NEVEI.txt)
-│     └─ icons/             ← favicon, alkalmazásikonok
-├─ server/                  ← Node.js szerver (függőség nélkül)
-│  ├─ index.js              ← kiszolgálja a public/ mappát
-│  ├─ api.js                ← /api/... végpontok (most: health, services; a többi kijelölve)
-│  └─ config.js             ← környezeti beállítások
-├─ admin/                   ← Levente admin-alkalmazásának (PWA) helye
-├─ docs/ARCHITEKTURA.md     ← a teljes rendszer terve és a következő lépések
-├─ render.yaml              ← Render telepítési leírás
-└─ package.json
+server/
+  index.js            HTTP-szerver, statikus fájlok, biztonsági fejlécek
+  db/                 sqlite.js, turso.js (driverek), migrations.js, index.js
+  lib/                auth, availability, bookings, settings, notify, push, google, time, http
+  routes/public.js    weboldal API
+  routes/admin.js     védett admin API
+  jobs.js             közelgő kezelés emlékeztető
+public/
+  index.html, foglalasom.html, adatkezeles.html, css/, js/, assets/
+  admin/              PWA: index.html, admin.css, js/, sw.js, manifest.webmanifest
+tests/                node:test tesztek (+ Turso-protokoll tesztszerver)
+docs/ARCHITEKTURA.md  rendszerterv
 ```
-
-## Gyakori szerkesztések
-
-- **Árak, időtartamok:** `public/js/data.js` → a szolgáltatásnál `price: 12000`, `duration: 60`. Az oldal automatikusan mindenhol frissül (kártyák, foglalás, összesítő, 1000 Ft levonása).
-- **Fotók:** másold a képet a `public/assets/img/fotok/` mappába a `FOTOK-NEVEI.txt` szerinti névvel, és írd be a nevét a `fotok.json` listába.
-- **Portré cseréje:** írd felül a `public/assets/img/levente-portre.jpg` fájlt (álló, 4:5 arány).
-- **Popup újra megjelenítése (teszteléshez):** a böngésző fejlesztői eszközeiben töröld a `lmms.` kezdetű localStorage-bejegyzéseket.
-
-## Bemutató kedvezménykódok
-
-| Kód | Eredmény |
-|---|---|
-| `LM-DEMO-1000` | érvényes, 1000 Ft kedvezmény |
-| `LM-USED-0001` | „már beváltották” hibaüzenet |
-| `LM-VOLT-0002` | „csak az első foglalásnál” hibaüzenet |
-| a regisztrációkor kapott kód | érvényes, egy demó foglalás után felhasználtnak számít |

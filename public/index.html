@@ -159,9 +159,7 @@
       <p class="eyebrow">Időpontfoglalás</p>
       <h2>Foglald le a saját idődet.</h2>
     </div>
-    <div class="demo-note" role="note">
-      <strong>Bemutató mód.</strong> Az online foglalás még fejlesztés alatt áll: ez a felület nem rögzít valódi időpontot, és még nem kapcsolódik Levente Google Naptárához. A megjelenített szabad időpontok mintaadatok. Valódi időpontért hívj: <a href="tel:+36705134971">+36 70 513 4971</a>.
-    </div>
+    <div class="demo-note" role="note" id="booking-note">Szabad időpontok betöltése…</div>
 
     <div class="booker" id="booker">
       <ol class="steps" aria-label="Foglalás lépései">
@@ -189,7 +187,7 @@
             </div>
             <div class="cal-dow"><span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span></div>
             <div class="cal-grid" id="cal-grid"></div>
-            <p class="small">Vasárnap zárva. Az áthúzott napokon nincs szabad időpont (mintaadat).</p>
+            <p class="small">Az áthúzott napokon nincs szabad időpont.</p>
           </div>
           <div>
             <h3 id="slot-title">Válassz napot</h3>
@@ -209,6 +207,7 @@
           <label class="span2">E-mail-cím<input name="email" type="email" autocomplete="email" required></label>
           <label class="span2">Megjegyzés (nem kötelező)<textarea name="note" rows="3" placeholder="Pl. érzékeny terület, sérülés, kívánság"></textarea></label>
         </form>
+        <p class="small" id="guest-login-hint" style="margin-top:10px;color:var(--ink-3)">Regisztráltál már? <button type="button" class="link-inline" data-open-login>Lépj be</button>, és az adataidat kitöltjük.</p>
         <p class="form-error" id="guest-error" role="alert" hidden></p>
         <div class="pane-nav"><button type="button" class="btn btn-line" data-prev>Vissza</button><button type="button" class="btn btn-dark" data-next>Tovább az összesítéshez</button></div>
       </div>
@@ -235,16 +234,17 @@
             </div>
           </div>
         </div>
-        <div class="pane-nav"><button type="button" class="btn btn-line" data-prev>Vissza</button><button type="button" class="btn btn-gold" id="book-submit">Foglalás elküldése (demó)</button></div>
+        <label class="consent"><input type="checkbox" id="book-consent"> <span>Elfogadom az <a href="adatkezeles.html" target="_blank" rel="noopener">adatkezelési tájékoztatót</a>, és hozzájárulok, hogy a foglaláshoz megadott adataimat a stúdió kezelje.</span></label>
+        <div class="pane-nav"><button type="button" class="btn btn-line" data-prev>Vissza</button><button type="button" class="btn btn-gold" id="book-submit">Foglalás elküldése</button></div>
       </div>
 
       <!-- Eredmény -->
       <div class="pane result" data-step="5" hidden>
         <div class="result-icon"><svg width="34" height="34"><use href="#i-check"/></svg></div>
-        <h3>Köszönjük! Ez egy bemutató foglalás volt.</h3>
+        <h3 id="result-title">Köszönjük!</h3>
         <p id="result-text"></p>
-        <p class="small">A foglalás <strong>nem került rögzítésre</strong>, és nem jött létre naptárbejegyzés. Valódi időpontért hívd Leventét: <a href="tel:+36705134971">+36 70 513 4971</a>.</p>
-        <button type="button" class="btn btn-line" id="book-restart">Új foglalás kipróbálása</button>
+        <p class="small" id="result-note"></p>
+        <button type="button" class="btn btn-line" id="book-restart">Új foglalás</button>
       </div>
     </div>
   </div>
@@ -306,7 +306,6 @@
     <div class="view" data-view="register" hidden>
       <h2 class="modal-h">Regisztráció</h2>
       <p class="modal-sub">Pár adat, és az 1000 Ft kedvezmény a tiéd.</p>
-      <p class="demo-pill">Bemutató: az adatok csak ebben a böngészőben maradnak, szerverre nem kerülnek.</p>
       <form id="reg-form" class="reg-form" novalidate>
         <label>Teljes név<input name="name" autocomplete="name" required></label>
         <label>E-mail-cím<input name="email" type="email" autocomplete="email" required></label>
@@ -316,7 +315,20 @@
         <p class="form-error" id="reg-error" role="alert" hidden></p>
         <button type="submit" class="btn btn-gold btn-block">Regisztrálok, kérem a kódot</button>
       </form>
+      <button type="button" class="link-btn" data-goto="login">Már regisztráltál? Belépés</button>
       <button type="button" class="link-btn" data-goto="promo">← Vissza</button>
+    </div>
+
+    <div class="view" data-view="login" hidden>
+      <h2 class="modal-h">Belépés</h2>
+      <p class="modal-sub">Lépj be, és a foglalásnál az adataid és a kedvezménykódod is kéznél lesznek.</p>
+      <form id="login-form" class="reg-form" novalidate>
+        <label>E-mail-cím<input name="email" type="email" autocomplete="email" required></label>
+        <label>Jelszó<input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-gold btn-block">Belépés</button>
+      </form>
+      <button type="button" class="link-btn" data-goto="register">Még nincs fiókod? Regisztráció</button>
     </div>
 
     <div class="view" data-view="success" hidden>
@@ -329,8 +341,9 @@
       </div>
       <button type="button" class="btn btn-ghost btn-block" id="copy-code">Kód másolása</button>
       <p>A kódot az időpontfoglalás során, a <span class="champ">„Kedvezménykód megadása”</span> mezőben add meg. Egyszer, az első foglalásodnál váltható be, és a kezelés árából 1000 Ft-ot vonunk le.</p>
-      <p class="demo-pill">Bemutató: a kód ebben a böngészőben jött létre. Éles működésben a szerver állítja elő és tartja nyilván.</p>
+      <p class="small" id="code-state" style="color:var(--muted)"></p>
       <a href="#foglalas" class="btn btn-gold btn-block" data-close>Időpontot foglalok</a>
+      <button type="button" class="link-btn" data-logout>Kijelentkezés</button>
     </div>
   </div>
 </div>

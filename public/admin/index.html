@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LM Admin – LM Massage Studio</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B0A09">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LM Admin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Montserrat:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></g></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M8 6.5h12M8 12h12M8 17.5h12M4 6.5h.01M4 12h.01M4 17.5h.01"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.4 3.4 0 0 1 0 6.4M18.5 14.5c1.6.7 2.7 2.4 3 5"/></g></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-spa" viewBox="0 0 48 24"><g fill="none" stroke="currentColor" stroke-width="1.3"><path d="M24 3c3 4 4 9 0 17-4-8-3-13 0-17z"/><path d="M24 20c-5-2-9-6-10-12 5 1 8 6 10 12z"/><path d="M24 20c5-2 9-6 10-12-5 1-8 6-10 12z"/></g></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.3"/></g></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></g></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M6 8.5a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 14.5 6 8.5M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5.5" width="18" height="13" rx="1.5"/><path d="M3.5 6.5 12 13l8.5-6.5"/></g></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 12.5l5 5L20 6.5"/></symbol>
+</svg>
+
+<div id="boot" class="boot"><img src="icons/icon-192.png" alt="" width="72" height="72"><p>Betöltés…</p></div>
+
+<!-- Bejelentkezés / első beállítás -->
+<main id="auth" class="auth" hidden>
+  <div class="auth-card">
+    <img src="/assets/img/lm-logo.png" alt="LM Massage Studio" class="auth-logo">
+    <p class="auth-kicker">Adminisztráció</p>
+    <form id="login-form" novalidate>
+      <h1>Bejelentkezés</h1>
+      <label>E-mail-cím<input name="email" type="email" autocomplete="username" required></label>
+      <label>Jelszó<input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-gold btn-block" type="submit">Belépés</button>
+    </form>
+    <form id="setup-form" novalidate hidden>
+      <h1>Első beállítás</h1>
+      <p class="muted">Hozd létre Levente adminisztrátori fiókját. A beállítókódot a Render szolgáltatás <b>Environment</b> oldalán találod (<code>ADMIN_SETUP_CODE</code>). Ez egyszer használható.</p>
+      <label>Beállítókód<input name="setupCode" autocomplete="off" required></label>
+      <label>Név<input name="name" autocomplete="name" value="Makai Levente" required></label>
+      <label>E-mail-cím<input name="email" type="email" autocomplete="username" required></label>
+      <label>Jelszó (legalább 10 karakter)<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="btn btn-gold btn-block" type="submit">Fiók létrehozása</button>
+    </form>
+  </div>
+</main>
+
+<!-- Alkalmazás -->
+<div id="app" class="app" hidden>
+  <aside class="side" aria-label="Fő menü">
+    <a class="side-brand" href="#attekinto"><img src="/assets/img/lm-monogram.png" alt="LM" width="62" height="28"><span>Admin</span></a>
+    <nav class="side-nav">
+      <a href="#attekinto" data-nav="attekinto"><svg><use href="#i-home"/></svg>Áttekintő</a>
+      <a href="#naptar" data-nav="naptar"><svg><use href="#i-cal"/></svg>Naptár</a>
+      <a href="#foglalasok" data-nav="foglalasok"><svg><use href="#i-list"/></svg>Foglalások</a>
+      <a href="#vendegek" data-nav="vendegek"><svg><use href="#i-users"/></svg>Vendégek</a>
+      <a href="#szolgaltatasok" data-nav="szolgaltatasok"><svg><use href="#i-spa"/></svg>Szolgáltatások</a>
+      <a href="#statisztika" data-nav="statisztika"><svg><use href="#i-chart"/></svg>Bevételek</a>
+      <a href="#kuponok" data-nav="kuponok"><svg><use href="#i-tag"/></svg>Kuponok</a>
+      <a href="#beallitasok" data-nav="beallitasok"><svg><use href="#i-cog"/></svg>Beállítások</a>
+    </nav>
+    <a class="side-site" href="/" target="_blank" rel="noopener">Weboldal megnyitása ↗</a>
+  </aside>
+
+  <header class="top">
+    <h1 id="page-title">Áttekintő</h1>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="new-booking-btn" aria-label="Új foglalás"><svg><use href="#i-plus"/></svg></button>
+      <button type="button" class="icon-btn bell" id="bell" aria-label="Értesítések"><svg><use href="#i-bell"/></svg><span class="badge" id="bell-badge" hidden>0</span></button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <nav class="tabs" aria-label="Gyors menü">
+    <a href="#attekinto" data-nav="attekinto"><svg><use href="#i-home"/></svg><span>Áttekintő</span></a>
+    <a href="#naptar" data-nav="naptar"><svg><use href="#i-cal"/></svg><span>Naptár</span></a>
+    <a href="#foglalasok" data-nav="foglalasok"><svg><use href="#i-list"/></svg><span>Foglalások</span></a>
+    <a href="#vendegek" data-nav="vendegek"><svg><use href="#i-users"/></svg><span>Vendégek</span></a>
+    <a href="#tobb" data-nav="tobb"><svg><use href="#i-more"/></svg><span>Több</span></a>
+  </nav>
+</div>
+
+<div id="sheet-root"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

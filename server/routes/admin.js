@@ -79,6 +79,9 @@ export async function handleAdminApi(db, req, res, url) {
     rateLimit(`setup:${ip}`, { max: 5, windowMs: 15 * 60_000 });
     const n = Number((await db.query('SELECT COUNT(*) AS n FROM admins')).rows[0].n);
     if (n > 0) throw new HttpError(409, 'Az adminisztrátori fiók már létezik.');
+    if (!db.durable && process.env.ALLOW_EPHEMERAL_SETUP !== '1') {
+      throw new HttpError(503, 'Előbb a tartós adatbázist (Turso) kell bekötni – ideiglenes adatbázisban a fiók egy újraindításkor elveszne.', 'not_durable');
+    }
     const expected = process.env.ADMIN_SETUP_CODE;
     if (!expected) throw new HttpError(503, 'A beállítókód (ADMIN_SETUP_CODE) nincs megadva a szerveren.');
     const body = await readJson(req);

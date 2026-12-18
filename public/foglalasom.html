@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foglalásom – LM Massage Studio</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Montserrat:wght@300;400;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a href="index.html" class="brand" aria-label="Vissza a kezdőlapra"><img src="assets/img/lm-monogram.png" alt="" width="62" height="28"><span>MASSAGE STUDIO</span></a>
+    <a href="index.html" class="btn btn-ghost btn-sm">Kezdőlap</a>
+  </div>
+</header>
+<main class="light" style="padding-block: 70px 100px; min-height: 70vh">
+  <div class="wrap" style="max-width: 680px; display: flex; flex-direction: column; gap: 20px">
+    <p class="eyebrow">Foglalásom</p>
+    <h1 style="font-size: clamp(34px, 5vw, 48px); line-height: 1.08; color: var(--ink)" id="m-title">Foglalás betöltése…</h1>
+    <dl class="summary" id="m-summary" style="font-size:16px"></dl>
+    <p id="m-msg" style="color: var(--ink-2)"></p>
+    <div id="m-cancel" hidden style="display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2)">Lemondás oka (nem kötelező)<textarea id="m-reason" rows="3" style="border:1px solid #D6C7AE;background:var(--cream-3);color:var(--ink)"></textarea></label>
+      <button type="button" class="btn btn-dark" id="m-cancel-btn" style="align-self:flex-start">Időpont lemondása</button>
+    </div>
+    <p class="small" style="color:var(--ink-3)">Kérdésed van? Hívd Leventét: <a href="tel:+36705134971" style="color:var(--bronze)">+36 70 513 4971</a></p>
+  </div>
+</main>
+<script type="module" src="js/manage.js"></script>
+</body>
+</html>

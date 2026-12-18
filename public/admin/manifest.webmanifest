@@ -1,0 +1,22 @@
+{
+  "name": "LM Massage Studio – Admin",
+  "short_name": "LM Admin",
+  "description": "Foglalások, naptár, vendégek és bevételek kezelése",
+  "lang": "hu",
+  "id": "/admin/",
+  "start_url": "/admin/#attekinto",
+  "scope": "/admin/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0A09",
+  "theme_color": "#0B0A09",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mai naptár", "url": "/admin/#naptar" },
+    { "name": "Új foglalások", "url": "/admin/#foglalasok" }
+  ]
+}

@@ -1,33 +1,21 @@
-// Időpontfoglaló varázsló (demó adatokkal, lásd api.js)
-import { SERVICES, formatPrice } from './data.js';
-import { getAvailability, isClosedDay, validateCode, createBooking, getAccount, normalizeCode } from './api.js';
+// Időpontfoglaló varázsló – valódi szabad időpontokkal, szerveroldali foglalással.
+import { formatPrice } from './data.js';
+import { getConfig, getMonthAvailability, getAvailability, validateCode, createBooking, getAccount, cachedAccount, normalizeCode, toISODate } from './api.js';
+import { services } from './services.js';
+import { toast } from './ui.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const MAX_MONTHS_AHEAD = 2;
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-
 const state = {
-  step: 1,
-  serviceId: null,
-  date: null,
-  time: null,
+  step: 1, serviceId: null, date: null, time: null,
   guest: { name: '', phone: '', email: '', note: '' },
-  discount: null,
-  view: null // a naptár által mutatott hónap első napja
-};
-
-const REASONS = {
-  empty: 'Kérjük, add meg a kedvezménykódot.',
-  invalid: 'Érvénytelen kód. Ellenőrizd, hogy pontosan írtad-e be.',
-  used: 'Ezt a kódot már beváltották. Egy kód csak egyszer használható fel.',
-  'not-first': 'A kedvezmény csak az első foglalásnál használható fel.'
+  discount: null, view: null, month: {}, horizonDays: 60
 };
 
 let booker;
-
-const service = () => SERVICES.find((s) => s.id === state.serviceId);
+const service = () => services().find((s) => s.id === state.serviceId);
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const fmtDate = (d) => d.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
 function goTo(step, { scroll = true } = {}) {
@@ -47,43 +35,60 @@ function goTo(step, { scroll = true } = {}) {
   if (top < 0 || top > window.innerHeight * 0.6) booker.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* 1. lépés – kezelés */
+/* 1. lépés */
 function renderServicePick() {
-  const wrap = $('#svc-pick');
-  wrap.innerHTML = SERVICES.map((s) => `
+  $('#svc-pick').innerHTML = services().map((s) => `
     <button type="button" class="svc-opt" role="radio" aria-checked="${s.id === state.serviceId}" data-id="${esc(s.id)}">
       <strong>${esc(s.name)}</strong>
-      <small>${s.duration ? esc(s.duration + ' perc') : 'Időtartam hamarosan'} · ${s.price != null ? esc(formatPrice(s.price)) : 'ár hamarosan'}</small>
+      <small>${s.durationMin ? esc(s.durationMin + ' perc') : 'Időtartam hamarosan'} · ${s.price != null ? esc(formatPrice(s.price)) : 'ár hamarosan'}</small>
     </button>`).join('');
 }
-
 function pickService(id) {
-  state.serviceId = id;
+  if (state.serviceId !== id) { state.serviceId = id; state.date = null; state.time = null; state.month = {}; state.discount = null; }
   renderServicePick();
 }
 
-/* 2. lépés – nap és időpont */
-function renderCalendar() {
+/* 2. lépés */
+async function renderCalendar() {
   const today = startOfDay(new Date());
   if (!state.view) state.view = new Date(today.getFullYear(), today.getMonth(), 1);
   const v = state.view;
-  const maxView = new Date(today.getFullYear(), today.getMonth() + MAX_MONTHS_AHEAD, 1);
+  const monthKey = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}`;
+  const last = new Date(today.getTime() + state.horizonDays * 86400000);
   $('#cal-title').textContent = v.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' });
   $('#cal-prev').disabled = v <= new Date(today.getFullYear(), today.getMonth(), 1);
-  $('#cal-next').disabled = v >= maxView;
+  $('#cal-next').disabled = new Date(v.getFullYear(), v.getMonth() + 1, 1) > last;
 
-  const lead = (new Date(v.getFullYear(), v.getMonth(), 1).getDay() + 6) % 7; // hétfő = 0
+  const lead = (new Date(v.getFullYear(), v.getMonth(), 1).getDay() + 6) % 7;
   const days = new Date(v.getFullYear(), v.getMonth() + 1, 0).getDate();
-  let html = '';
-  for (let i = 0; i < lead; i++) html += '<button type="button" class="day empty" tabindex="-1" aria-hidden="true" disabled></button>';
-  for (let d = 1; d <= days; d++) {
-    const date = new Date(v.getFullYear(), v.getMonth(), d);
-    const off = date < today || isClosedDay(date);
-    const sel = state.date && date.getTime() === state.date.getTime();
-    const isToday = date.getTime() === today.getTime();
-    html += `<button type="button" class="day${isToday ? ' today' : ''}" data-d="${d}" ${off ? 'disabled' : ''} aria-pressed="${!!sel}" aria-label="${esc(fmtDate(date))}${off ? ', nem foglalható' : ''}">${d}</button>`;
+  const grid = $('#cal-grid');
+  const draw = (avail) => {
+    let html = '';
+    for (let i = 0; i < lead; i++) html += '<button type="button" class="day empty" tabindex="-1" aria-hidden="true" disabled></button>';
+    for (let d = 1; d <= days; d++) {
+      const date = new Date(v.getFullYear(), v.getMonth(), d);
+      const iso = toISODate(date);
+      const free = avail ? avail[iso] : false;
+      const off = !free;
+      const sel = state.date && toISODate(state.date) === iso;
+      html += `<button type="button" class="day${iso === toISODate(today) ? ' today' : ''}" data-d="${d}" ${off ? 'disabled' : ''} aria-pressed="${!!sel}" aria-label="${esc(fmtDate(date))}${off ? ', nincs szabad időpont' : ''}">${d}</button>`;
+    }
+    grid.innerHTML = html;
+  };
+  if (!state.month[monthKey]) {
+    draw(null);
+    $('#slot-hint').textContent = 'Szabad napok betöltése…';
+    try {
+      const r = await getMonthAvailability(monthKey, state.serviceId);
+      state.month[monthKey] = Object.fromEntries(r.days.map((x) => [x.date, x.free]));
+    } catch (e) {
+      $('#slot-hint').textContent = e.message;
+      return;
+    }
   }
-  $('#cal-grid').innerHTML = html;
+  const avail = state.month[monthKey];
+  draw(avail);
+  if (!Object.values(avail).some(Boolean)) $('#slot-hint').textContent = 'Ebben a hónapban nincs szabad időpont – nézd meg a következő hónapot.';
   renderSlots();
 }
 
@@ -93,34 +98,30 @@ async function renderSlots() {
   if (!state.date) {
     $('#slot-title').textContent = 'Válassz napot';
     box.innerHTML = '';
-    hint.textContent = 'A szabad időpontok a nap kiválasztása után jelennek meg.';
+    if (!hint.textContent.includes('hónap')) hint.textContent = 'A szabad időpontok a nap kiválasztása után jelennek meg.';
     return;
   }
   $('#slot-title').textContent = state.date.toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
-  const slots = await getAvailability(state.date);
-  const now = new Date();
-  const isToday = state.date.getTime() === startOfDay(now).getTime();
-  const list = slots.map((s) => {
-    const [h, m] = s.time.split(':').map(Number);
-    const past = isToday && (h * 60 + m) <= now.getHours() * 60 + now.getMinutes() + 60;
-    return { ...s, free: s.free && !past };
-  });
-  if (state.time && !list.some((s) => s.time === state.time && s.free)) state.time = null;
-  box.innerHTML = list.map((s) => `<button type="button" class="slot" data-t="${s.time}" ${s.free ? '' : 'disabled'} aria-pressed="${state.time === s.time}">${s.time}</button>`).join('');
-  hint.textContent = list.some((s) => s.free)
-    ? 'Az áthúzott időpontok már foglaltak (mintaadat).'
-    : 'Erre a napra nincs szabad időpont – válassz másik napot.';
-}
-
-/* 3. lépés – adatok */
-function prefillGuest() {
-  const form = $('#guest-form');
-  const acc = getAccount();
-  if (acc) {
-    for (const k of ['name', 'phone', 'email']) if (!form.elements[k].value) form.elements[k].value = acc[k] || '';
+  box.innerHTML = '';
+  hint.textContent = 'Időpontok betöltése…';
+  try {
+    const r = await getAvailability(toISODate(state.date), state.serviceId);
+    if (state.time && !r.slots.some((s) => s.time === state.time && s.free)) state.time = null;
+    box.innerHTML = r.slots.map((s) => `<button type="button" class="slot" data-t="${s.time}" ${s.free ? '' : 'disabled'} aria-pressed="${state.time === s.time}">${s.time}</button>`).join('');
+    hint.textContent = r.slots.some((s) => s.free) ? 'Az áthúzott időpontok már foglaltak.' : 'Erre a napra már nincs szabad időpont – válassz másik napot.';
+  } catch (e) {
+    hint.textContent = e.message;
   }
 }
 
+/* 3. lépés */
+function prefillGuest() {
+  const form = $('#guest-form');
+  const acc = cachedAccount();
+  if (acc) for (const k of ['name', 'phone', 'email']) if (!form.elements[k].value) form.elements[k].value = acc[k] || '';
+  form.elements.email.readOnly = Boolean(acc);
+  $('#guest-login-hint').hidden = Boolean(acc);
+}
 function readGuest() {
   const form = $('#guest-form');
   const err = $('#guest-error');
@@ -135,80 +136,96 @@ function readGuest() {
   return true;
 }
 
-/* 4. lépés – összesítés és kedvezmény */
+/* 4. lépés */
 function renderSummary() {
   const s = service();
   const rows = [
-    ['Kezelés', s?.name],
+    ['Kezelés', `${s?.name}${s?.durationMin ? ` (${s.durationMin} perc)` : ''}`],
     ['Időpont', state.date ? `${fmtDate(state.date)}, ${state.time}` : ''],
-    ['Név', state.guest.name],
-    ['Telefon', state.guest.phone],
-    ['E-mail', state.guest.email]
+    ['Név', state.guest.name], ['Telefon', state.guest.phone], ['E-mail', state.guest.email]
   ];
   if (state.guest.note) rows.push(['Megjegyzés', state.guest.note]);
   $('#summary').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-  const acc = getAccount();
-  $('#code-hint').innerHTML = acc && !acc.codeUsed
+  const acc = cachedAccount();
+  $('#code-hint').innerHTML = acc?.code && !acc.codeUsed && !acc.hasBookings
     ? `A te kódod: <strong>${esc(acc.code)}</strong> – írd be a mezőbe. Egy kód egyszer, az első foglalásodnál váltható be.`
-    : 'A kódot a regisztráció után kapod. Egy kód egyszer, az első foglalásodnál váltható be.<br>Próbakódok a bemutatóhoz: LM-DEMO-1000 (érvényes) · LM-USED-0001 (már beváltott) · LM-VOLT-0002 (nem első foglalás)';
+    : 'A kódot a regisztráció után kapod. Egy kód egyszer, az első foglalásodnál váltható be, a regisztrációkor megadott e-mail-címmel.';
   renderTotals();
 }
-
 function renderTotals() {
   const s = service();
   const d = state.discount;
-  $('#t-price').textContent = s?.price != null ? formatPrice(s.price) : 'árlista hamarosan';
+  $('#t-price').textContent = s?.price != null ? formatPrice(s.price) : 'a helyszínen egyeztetve';
   const disc = $('#t-disc');
-  disc.textContent = d ? `−${formatPrice(d.amount)}` : '–';
+  disc.textContent = d ? (d.amount ? `−${formatPrice(d.amount)}` : `−${d.percent}%`) : '–';
   disc.classList.toggle('on', !!d);
-  $('#t-total').textContent = s?.price != null
-    ? formatPrice(Math.max(0, s.price - (d ? d.amount : 0)))
-    : d ? 'a kezelés ára − 1\u00a0000\u00a0Ft' : 'a kezelés ára';
+  $('#t-total').textContent = s?.price != null ? formatPrice(Math.max(0, s.price - (d?.amount || 0))) : d ? 'a kezelés ára − 1\u00a0000\u00a0Ft' : 'a kezelés ára';
 }
-
 async function applyCode() {
   const input = $('#code-input');
   const msg = $('#code-msg');
   input.value = normalizeCode(input.value);
-  const r = await validateCode(input.value);
-  if (r.ok) {
-    state.discount = { code: r.code, amount: r.amount };
-    msg.textContent = 'Érvényes kód – 1000 Ft kedvezményt levontunk a kezelés árából.';
-    msg.className = 'code-msg ok';
-    input.removeAttribute('aria-invalid');
-  } else {
-    state.discount = null;
-    msg.textContent = REASONS[r.reason] || REASONS.invalid;
-    msg.className = 'code-msg err';
-    input.setAttribute('aria-invalid', 'true');
+  const btn = $('#code-apply');
+  btn.disabled = true;
+  try {
+    const r = await validateCode(input.value, { email: state.guest.email, serviceId: state.serviceId, date: state.date ? toISODate(state.date) : null });
+    if (r.ok) {
+      state.discount = { code: r.code, amount: r.amount, percent: r.percent };
+      msg.textContent = r.amount ? `Érvényes kód – ${formatPrice(r.amount)} kedvezményt levontunk a kezelés árából.` : `Érvényes kód – ${r.percent}% kedvezmény.`;
+      msg.className = 'code-msg ok';
+      input.removeAttribute('aria-invalid');
+    } else {
+      state.discount = null;
+      msg.textContent = r.message;
+      msg.className = 'code-msg err';
+      input.setAttribute('aria-invalid', 'true');
+    }
+  } catch (e) {
+    msg.textContent = e.message; msg.className = 'code-msg err';
+  } finally {
+    btn.disabled = false;
   }
   renderTotals();
 }
 
 async function submit() {
   const btn = $('#book-submit');
+  if (!$('#book-consent').checked) { toast('A foglaláshoz fogadd el az adatkezelési tájékoztatót.'); return; }
   btn.disabled = true;
-  // A kódot beküldés előtt újra ellenőrizzük (élesben ezt a szerver teszi).
-  if (state.discount) {
-    const r = await validateCode(state.discount.code);
-    if (!r.ok) { state.discount = null; renderTotals(); }
+  btn.textContent = 'Küldés…';
+  try {
+    const s = service();
+    const r = await createBooking({
+      serviceId: state.serviceId, date: toISODate(state.date), time: state.time,
+      guest: state.guest, discountCode: state.discount?.code || null
+    });
+    const link = `${location.origin}/foglalasom.html#${r.manageToken}`;
+    $('#result-title').textContent = 'Köszönjük! Foglalásodat rögzítettük.';
+    $('#result-text').innerHTML = `<strong>${esc(s.name)}</strong> · ${esc(fmtDate(state.date))}, ${esc(state.time)}${r.booking.discount ? ` · ${esc(formatPrice(r.booking.discount))} kedvezménnyel` : ''}<br>Foglalási azonosító: <strong>${esc(r.booking.ref)}</strong>`;
+    $('#result-note').innerHTML = `${r.booking.status === 'confirmed' ? 'Az időpontod visszaigazolva.' : 'Levente hamarosan visszaigazolja az időpontot.'} Ha mégsem tudsz jönni, itt mondhatod le: <a href="${esc(link)}">foglalásom kezelése</a>. Mentsd el ezt a hivatkozást!`;
+    state.month = {};
+    if (state.discount) getAccount();
+    goTo(5);
+  } catch (e) {
+    if (e.code === 'slot_taken' || e.code === 'slot_unavailable' || e.code === 'time_off') {
+      toast(e.message, 6000);
+      state.time = null; state.month = {};
+      goTo(2);
+    } else if (String(e.code || '').startsWith('coupon_')) {
+      state.discount = null;
+      $('#code-msg').textContent = e.message; $('#code-msg').className = 'code-msg err';
+      renderTotals();
+    } else {
+      toast(e.message, 6000);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Foglalás elküldése';
   }
-  const s = service();
-  await createBooking({
-    serviceId: state.serviceId,
-    date: state.date.toISOString(),
-    time: state.time,
-    guest: state.guest,
-    discountCode: state.discount?.code || null
-  });
-  $('#result-text').textContent = `${s.name} · ${fmtDate(state.date)}, ${state.time}${state.discount ? ' · 1000 Ft kedvezménnyel' : ''}.`
-    + (state.discount ? ' A kedvezménykód ebben a bemutatóban mostantól felhasználtnak számít – ha újra beírod, a rendszer jelzi.' : '');
-  btn.disabled = false;
-  goTo(5);
 }
 
 function restart() {
-  Object.assign(state, { serviceId: null, date: null, time: null, discount: null });
+  Object.assign(state, { serviceId: null, date: null, time: null, discount: null, month: {} });
   $('#code-input').value = '';
   $('#code-msg').textContent = '';
   $('#code-msg').className = 'code-msg';
@@ -216,36 +233,45 @@ function restart() {
   goTo(1);
 }
 
-export function initBooking() {
+export async function initBooking() {
   booker = document.getElementById('booker');
   if (!booker) return;
+  const note = document.getElementById('booking-note');
+  let cfg = null;
+  try { cfg = await getConfig(); } catch { /* szerver nélkül */ }
+  if (!cfg || !cfg.bookingOpen) {
+    booker.hidden = true;
+    note.innerHTML = `<strong>Az online időpontfoglalás hamarosan indul.</strong> Addig telefonon tudsz időpontot foglalni: <a href="tel:+36705134971">+36 70 513 4971</a>.`;
+    return;
+  }
+  state.horizonDays = cfg.horizonDays || 60;
+  note.innerHTML = 'Válaszd ki a kezelést és a szabad időpontot. A foglalásról azonnal értesítést kap Levente; kérdés esetén hívd: <a href="tel:+36705134971">+36 70 513 4971</a>.';
   renderServicePick();
   goTo(1, { scroll: false });
 
   booker.addEventListener('click', (e) => {
     const opt = e.target.closest('.svc-opt');
     if (opt) pickService(opt.dataset.id);
-
     const day = e.target.closest('.day[data-d]');
     if (day && !day.disabled) {
       state.date = new Date(state.view.getFullYear(), state.view.getMonth(), Number(day.dataset.d));
-      renderCalendar();
+      state.time = null;
+      booker.querySelectorAll('.day[data-d]').forEach((b) => b.setAttribute('aria-pressed', String(b === day)));
+      renderSlots();
     }
     const slot = e.target.closest('.slot');
     if (slot && !slot.disabled) {
       state.time = slot.dataset.t;
       booker.querySelectorAll('.slot').forEach((b) => b.setAttribute('aria-pressed', String(b === slot)));
     }
-
     if (e.target.closest('[data-prev]')) goTo(state.step - 1);
     if (e.target.closest('[data-next]')) {
-      if (state.step === 1 && !state.serviceId) return flash('Válassz egy kezelést a továbblépéshez.');
-      if (state.step === 2 && !(state.date && state.time)) return flash(state.date ? 'Válassz egy szabad időpontot.' : 'Válassz napot és időpontot.');
+      if (state.step === 1 && !state.serviceId) return toast('Válassz egy kezelést a továbblépéshez.');
+      if (state.step === 2 && !(state.date && state.time)) return toast(state.date ? 'Válassz egy szabad időpontot.' : 'Válassz napot és időpontot.');
       if (state.step === 3 && !readGuest()) return;
       goTo(state.step + 1);
     }
   });
-
   $('#cal-prev').addEventListener('click', () => { state.view = new Date(state.view.getFullYear(), state.view.getMonth() - 1, 1); renderCalendar(); });
   $('#cal-next').addEventListener('click', () => { state.view = new Date(state.view.getFullYear(), state.view.getMonth() + 1, 1); renderCalendar(); });
   $('#code-apply').addEventListener('click', applyCode);
@@ -255,16 +281,11 @@ export function initBooking() {
   $('#guest-form').addEventListener('submit', (e) => e.preventDefault());
   $('#guest-form').addEventListener('input', (e) => { e.target.removeAttribute('aria-invalid'); $('#guest-error').hidden = true; });
 
-  // "Foglalás →" a szolgáltatáskártyákon: előre kiválasztja a kezelést
   document.addEventListener('click', (e) => {
     const link = e.target.closest('[data-book]');
     if (!link) return;
     pickService(link.dataset.book);
     if (state.step === 1 || state.step === 5) goTo(1, { scroll: false });
   });
-  document.addEventListener('lm:account', () => { if (state.step === 4) renderSummary(); });
-}
-
-function flash(text) {
-  import('./ui.js').then(({ toast }) => toast(text));
+  document.addEventListener('lm:account', () => { if (state.step === 3) prefillGuest(); if (state.step === 4) renderSummary(); });
 }

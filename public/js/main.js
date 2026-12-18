@@ -8,7 +8,6 @@ function initNav() {
   const header = document.getElementById('fejlec');
   const burger = header.querySelector('.burger');
   const menu = document.getElementById('menu');
-
   const setOpen = (open) => {
     menu.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', String(open));
@@ -18,16 +17,14 @@ function initNav() {
   menu.addEventListener('click', (e) => { if (e.target.closest('a, button')) setOpen(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
   window.matchMedia('(min-width: 961px)').addEventListener('change', (m) => { if (m.matches) setOpen(false); });
-
   const onScroll = () => header.classList.toggle('scrolled', window.scrollY > 10);
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 }
 
-renderServices();
-initPhotos();
 initNav();
-initBooking();
-initPromo();
+initPhotos();
 const y = document.getElementById('year');
 if (y) y.textContent = String(new Date().getFullYear());
+renderServices().then(() => initBooking());
+initPromo();

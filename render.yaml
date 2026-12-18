@@ -1,21 +1,30 @@
-# Render Blueprint – LM Massage Studio
-# Egyetlen ingyenes (free) Node.js webszolgáltatás; nincs adatbázis, nincs fizetős erőforrás.
-# Telepítés: Render → New → Blueprint → ez a GitHub-tároló.
+# Render Blueprint – LM Massage Studio (weboldal + adminalkalmazás + API egyetlen ingyenes szolgáltatásban)
+# A tartós adatokat a Turso (felhőbeli SQLite) tárolja, mert az ingyenes Render-szolgáltatás lemeze nem tartós.
 services:
   - type: web
     name: lm-massage-studio
     runtime: node
     plan: free                 # ingyenes csomag – bankkártya nem szükséges
-    region: frankfurt          # Magyarországhoz legközelebbi régió
+    region: frankfurt
     branch: main
-    autoDeploy: true           # minden GitHub-feltöltés után automatikusan frissül
-    buildCommand: npm install  # nincs külső függőség, gyorsan lefut
-    startCommand: node server/index.js   # közvetlen indítás (npm nélkül)
+    autoDeploy: true
+    buildCommand: npm install && npm test
+    startCommand: node --disable-warning=ExperimentalWarning server/index.js
     healthCheckPath: /api/health
     envVars:
-      - key: PORT              # rögzített port: a Rendernek nem kell keresnie
+      - key: PORT
         value: "10000"
       - key: NODE_VERSION
         value: "22"
-      - key: APP_MODE
-        value: demo
+      - key: PUBLIC_BASE_URL
+        value: https://lm-massage-studio.onrender.com
+      - key: ADMIN_SETUP_CODE   # egyszeri kód az első admin-fiók létrehozásához (Render generálja)
+        generateValue: true
+      - key: TURSO_DATABASE_URL # Turso adatbázis címe (libsql://…) – a Render felületén kell megadni
+        sync: false
+      - key: TURSO_AUTH_TOKEN   # Turso hozzáférési token – a Render felületén kell megadni
+        sync: false
+      - key: GOOGLE_CLIENT_ID   # Google Naptár (opcionális)
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

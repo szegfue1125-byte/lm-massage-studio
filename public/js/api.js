@@ -1,121 +1,60 @@
-// Adatréteg. A weboldal minden "üzleti" művelete ezen a modulon keresztül megy.
-//
-// MOST (DEMO_MODE = true): a műveletek a böngészőben szimuláltak, semmi nem kerül szerverre.
-// KÉSŐBB: a DEMO_MODE-ot false-ra állítva a lenti függvények a szerver /api/... végpontjait
-// hívják (lásd server/api.js) – a weboldal többi részéhez nem kell hozzányúlni.
-//
-// FONTOS: a kedvezménykód egyszeri felhasználását és az "első foglalás" szabályt éles
-// működésben KIZÁRÓLAG a szerver ellenőrizheti, mert a böngészőben futó kód megkerülhető.
+// Adatréteg: a weboldal minden művelete a szerver /api végpontjain keresztül megy.
+// Az üzleti szabályokat (szabad időpontok, dupla foglalás tiltása, kuponok egyszeri beváltása)
+// kizárólag a szerver ellenőrzi.
 
-import { store } from './store.js';
-
-export const DEMO_MODE = true;
-
-// Prototípushoz kipróbálható kódok
-const DEMO_CODES = {
-  'LM-DEMO-1000': 'valid',
-  'LM-USED-0001': 'used',
-  'LM-VOLT-0002': 'not-first'
-};
-
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // félreolvasható karakterek nélkül
-
-function generateCode() {
-  const bytes = new Uint8Array(8);
-  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(bytes);
-  else for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
-  const s = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
-  return `LM-${s.slice(0, 4)}-${s.slice(4)}`;
+export class ApiError extends Error {
+  constructor(status, message, code, data) { super(message); this.status = status; this.code = code; this.data = data; }
 }
 
 async function call(method, path, body) {
-  const res = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: body ? JSON.stringify(body) : undefined
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.message || 'Hiba történt'), { data });
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      credentials: 'same-origin',
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' ? { 'X-LM-Request': '1' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch {
+    throw new ApiError(0, 'Nem sikerült kapcsolódni a szerverhez. Ellenőrizd az internetkapcsolatot, és próbáld újra.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* nem JSON */ }
+  if (!res.ok) throw new ApiError(res.status, data.message || `Hiba történt (${res.status})`, data.code, data);
   return data;
 }
 
 export const normalizeCode = (c) => String(c || '').trim().toUpperCase().replace(/\s+/g, '');
 
-/** Bejelentkezett (demóban: ebben a böngészőben regisztrált) vendég */
-export function getAccount() {
-  return store.get('account');
-}
+let accountCache;
+export function cachedAccount() { return accountCache || null; }
 
-/** Regisztráció – visszaadja a vendég egyedi kedvezménykódját */
-export async function register({ name, email, phone, password }) {
-  if (!DEMO_MODE) return call('POST', '/api/auth/register', { name, email, phone, password });
-  const existing = getAccount();
-  if (existing && existing.email === email.toLowerCase()) return { account: existing, existed: true };
-  const account = {
-    name: name.trim(),
-    email: email.trim().toLowerCase(),
-    phone: phone.trim(),
-    code: generateCode(),
-    codeUsed: false,
-    createdAt: new Date().toISOString()
-  };
-  // A jelszót demóban szándékosan NEM tároljuk.
-  store.set('account', account);
-  return { account, existed: false };
+export const getConfig = () => call('GET', '/api/config');
+export const getServices = async () => (await call('GET', '/api/services')).services;
+export async function getAccount() {
+  try { accountCache = (await call('GET', '/api/auth/me')).account; } catch { accountCache = null; }
+  return accountCache;
 }
-
-/** Kedvezménykód ellenőrzése. Eredmény: { ok, reason, amount } */
-export async function validateCode(rawCode) {
-  const code = normalizeCode(rawCode);
-  if (!code) return { ok: false, reason: 'empty' };
-  if (!DEMO_MODE) return call('POST', '/api/discount/validate', { code });
-
-  const used = store.get('usedCodes', []);
-  if (used.includes(code)) return { ok: false, reason: 'used' };
-  const demo = DEMO_CODES[code];
-  if (demo === 'valid') return { ok: true, code, amount: 1000 };
-  if (demo) return { ok: false, reason: demo };
-  const acc = getAccount();
-  if (acc && acc.code === code) {
-    if (acc.codeUsed) return { ok: false, reason: 'used' };
-    if (store.get('bookingsCount', 0) > 0) return { ok: false, reason: 'not-first' };
-    return { ok: true, code, amount: 1000 };
-  }
-  return { ok: false, reason: 'invalid' };
+export async function register(data) {
+  const r = await call('POST', '/api/auth/register', data);
+  accountCache = r.account;
+  return r.account;
 }
-
-/** Szabad időpontok egy adott napra (demóban determinisztikus mintaadat) */
-export async function getAvailability(date) {
-  if (!DEMO_MODE) return call('GET', `/api/availability?date=${toISODate(date)}`);
-  const base = ['09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00', '19:30'];
-  const d = date.getDate() + date.getMonth() * 31;
-  const dow = date.getDay();
-  const list = dow === 6 ? base.slice(0, 5) : base;
-  return list.map((t, i) => ({ time: t, free: !((d * 3 + i * 5) % 7 === 0 || (d + i) % 5 === 0) }));
+export async function login(email, password) {
+  const r = await call('POST', '/api/auth/login', { email, password });
+  accountCache = r.account;
+  return r.account;
 }
-
-/** Zárt nap-e (demó: vasárnap + néhány mintaként foglalt nap) */
-export function isClosedDay(date) {
-  if (date.getDay() === 0) return true;
-  const d = date.getDate() + date.getMonth() * 31;
-  return d % 9 === 4;
+export async function logout() {
+  await call('POST', '/api/auth/logout', {});
+  accountCache = null;
 }
-
-/** Foglalás elküldése */
-export async function createBooking(booking) {
-  if (!DEMO_MODE) return call('POST', '/api/bookings', booking);
-  // Demó: a kód felhasználtnak jelölése, hogy az egyszeri beváltás kipróbálható legyen.
-  if (booking.discountCode) {
-    const code = normalizeCode(booking.discountCode);
-    const used = store.get('usedCodes', []);
-    if (!used.includes(code)) store.set('usedCodes', [...used, code]);
-    const acc = getAccount();
-    if (acc && acc.code === code) store.set('account', { ...acc, codeUsed: true });
-  }
-  store.set('bookingsCount', store.get('bookingsCount', 0) + 1);
-  return { ok: true, demo: true };
-}
+export const validateCode = (code, { email, serviceId, date } = {}) => call('POST', '/api/discount/validate', { code: normalizeCode(code), email, serviceId, date });
+export const getMonthAvailability = (month, serviceId) => call('GET', `/api/availability/month?month=${month}&service=${encodeURIComponent(serviceId)}`);
+export const getAvailability = (date, serviceId) => call('GET', `/api/availability?date=${date}&service=${encodeURIComponent(serviceId)}`);
+export const createBooking = (booking) => call('POST', '/api/bookings', booking);
+export const getManagedBooking = (token) => call('POST', '/api/bookings/manage', { token });
+export const cancelManagedBooking = (token, reason) => call('POST', '/api/bookings/cancel', { token, reason });
 
 export function toISODate(d) {
   const p = (n) => String(n).padStart(2, '0');

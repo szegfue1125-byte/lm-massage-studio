@@ -6,6 +6,12 @@ Egy közös rendszer, amely három felületet szolgál ki ugyanabból az adatbá
 2. **Szerver (API)** – üzleti szabályok, adatbázis, Google Naptár-szinkron, e-mailek.
 3. **Levente admin-alkalmazása (PWA)** – telefonra telepíthető naptár- és vendégkezelő.
 
+## Állapot (2026. december)
+- ✅ Weboldal, admin PWA, publikus és admin API, adatbázis-réteg (SQLite / Turso), migrációk, kuponok, push, automatizált tesztek.
+- ⏳ Turso-adatbázis bekötése a Renderen (fiók + két környezeti változó).
+- ⏳ Google Naptár: kód kész, Google Cloud OAuth-kliens létrehozása szükséges.
+- ⏳ E-mailes visszaigazolás a vendégnek: még nincs (e-mail-küldő szolgáltatás kell, pl. Resend).
+
 ## Miért így épül fel
 - A **weboldal** sima HTML/CSS/JavaScript modulokból áll: gyors, minden böngészőben fut, bármilyen tárhelyre feltehető, és nem igényel újraírást a backend bekötésekor.
 - Minden üzleti művelet a `public/js/api.js` modulon megy át. Most `DEMO_MODE = true` (böngészőben szimulál); élesítéskor `false`, és a modul a szerver `/api/...` végpontjait hívja. **A felület kódjához nem kell hozzányúlni.**
