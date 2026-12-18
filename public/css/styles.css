@@ -78,9 +78,9 @@ section h2 { font-size: clamp(36px, 4.4vw, 56px); line-height: 1.06; color: #F4E
 .brand img { height: 30px; width: auto; }
 .brand span { font-size: 11px; letter-spacing: .32em; color: var(--champagne); font-weight: 400; }
 .main-nav { display: flex; align-items: center; gap: 30px; font-size: 13px; letter-spacing: .05em; }
-.main-nav a { color: #CFC5B6; text-decoration: none; padding: 8px 0; }
+.main-nav a { color: #CFC5B6; text-decoration: none; padding: 8px 0; white-space: nowrap; }
 .main-nav a:hover { color: var(--champagne); }
-.nav-gift { background: none; border: 0; padding: 8px 0; color: var(--gold); cursor: pointer; letter-spacing: .05em; font-size: 13px; }
+.nav-gift { background: none; border: 0; padding: 8px 0; color: var(--gold); cursor: pointer; letter-spacing: .05em; font-size: 13px; white-space: nowrap; }
 .nav-gift:hover { color: var(--champagne); }
 .nav-cta-mobile { display: none; }
 .burger { display: none; width: 46px; height: 46px; border: 1px solid var(--line); background: transparent; border-radius: 2px; cursor: pointer; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
@@ -302,8 +302,12 @@ body.modal-open { overflow: hidden; }
 .reveal { animation: rise 1s cubic-bezier(.2, .7, .2, 1) both; }
 
 /* Reszponzív */
+@media (max-width: 1180px) {
+  .brand span { display: none; }
+  .main-nav { gap: 20px; }
+}
 @media (max-width: 1080px) {
-  .main-nav { gap: 22px; }
+  .main-nav { gap: 18px; }
   .why-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {
